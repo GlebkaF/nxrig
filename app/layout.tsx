@@ -35,6 +35,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        {isProduction && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `!function(w,d,s){if(w.explee)return;w.explee=function(){(w.explee.q=w.explee.q||[]).push(arguments)};s=d.createElement('script');s.async=1;s.src="https://explee.com/api/t/nxrig_10000063.js";d.head.appendChild(s)}(window,document)`,
+            }}
+          />
+        )}
+
         {/* Schema.org разметка для Website с основными разделами */}
         <script
           type="application/ld+json"
