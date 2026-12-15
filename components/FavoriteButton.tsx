@@ -1,8 +1,7 @@
 "use client";
 
-import { useFavorites } from "hooks/useFavorites";
+import { setFavorite, useFavorites } from "hooks/useFavorites";
 import { ReactElement } from "react";
-import { trackAddToFavorites, trackRemoveFromFavorites } from "lib/analytics";
 
 interface FavoriteButtonProps {
   presetId: string;
@@ -17,9 +16,9 @@ export function FavoriteButton({
   variant = "default",
   className = "",
 }: FavoriteButtonProps): ReactElement {
-  const { isFavorite, toggleFavorite, isLoaded } = useFavorites();
+  const { favorites, isLoaded } = useFavorites();
 
-  const isInFavorites = isFavorite(presetId);
+  const isInFavorites = favorites.includes(presetId);
 
   // Не показываем кнопку пока не загрузились данные из localStorage
   if (!isLoaded) {
@@ -34,14 +33,7 @@ export function FavoriteButton({
     e.preventDefault(); // Предотвращаем навигацию если кнопка внутри Link
     e.stopPropagation();
 
-    // Отправляем событие в аналитику перед изменением состояния
-    if (isInFavorites) {
-      trackRemoveFromFavorites(presetId, presetName);
-    } else {
-      trackAddToFavorites(presetId, presetName);
-    }
-
-    toggleFavorite(presetId);
+    setFavorite(presetId, presetName, !isInFavorites);
   };
 
   if (variant === "compact") {

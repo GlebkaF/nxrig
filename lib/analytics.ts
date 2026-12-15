@@ -11,6 +11,7 @@ interface GAEvent {
 // Расширяем интерфейс Window для gtag и Яндекс.Метрики
 declare global {
   interface Window {
+    explee?: (event: "add_to_cart") => void;
     gtag: (
       command: string,
       action: string,
@@ -86,6 +87,12 @@ export function trackAddToFavorites(
   presetId: string,
   presetName?: string,
 ): void {
+  // В Explee добавление в избранное соответствует Add to Cart.
+  if (isProduction && typeof window !== "undefined") {
+    const { explee } = window;
+    if (explee) explee("add_to_cart");
+  }
+
   trackEvent({
     action: "add_to_favorites",
     category: "engagement",

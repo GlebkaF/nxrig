@@ -1,73 +1,76 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import {
+  trackAddToFavorites,
+  trackRemoveFromFavorites,
+} from "../lib/analytics";
+
+const favoritesChanged = "favorites-changed";
+
+function readFavorites(): string[] {
+  const ids: unknown = JSON.parse(localStorage.getItem("favorites") ?? "[]");
+  return Array.isArray(ids) && ids.every((id) => typeof id === "string")
+    ? ids
+    : [];
+}
+
+export function setFavorite(
+  presetId: string,
+  presetName: string,
+  add: boolean,
+) {
+  try {
+    // У каждой карточки свой экземпляр хука. Берём актуальный список перед записью.
+    const current = readFavorites();
+    if (current.includes(presetId) === add) return;
+
+    const next = add
+      ? [...current, presetId]
+      : current.filter((id) => id !== presetId);
+    localStorage.setItem("favorites", JSON.stringify(next));
+  } catch (error) {
+    console.error("Ошибка сохранения избранных:", error);
+    return;
+  }
+
+  window.dispatchEvent(new Event(favoritesChanged));
+  if (add) {
+    trackAddToFavorites(presetId, presetName);
+  } else {
+    trackRemoveFromFavorites(presetId, presetName);
+  }
+}
 
 export function useFavorites() {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Загружаем избранные из localStorage при монтировании
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("favorites");
-      if (stored) {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-        setFavorites(JSON.parse(stored));
+    function refresh(event?: Event) {
+      if (
+        event instanceof StorageEvent &&
+        event.key &&
+        event.key !== "favorites"
+      ) {
+        return;
       }
-    } catch (error) {
-      console.error("Ошибка загрузки избранных:", error);
-    } finally {
-      setIsLoaded(true);
-    }
-  }, []);
-
-  // Сохраняем избранные в localStorage при изменении
-  useEffect(() => {
-    if (isLoaded) {
       try {
-        localStorage.setItem("favorites", JSON.stringify(favorites));
+        setFavorites(readFavorites());
       } catch (error) {
-        console.error("Ошибка сохранения избранных:", error);
+        console.error("Ошибка загрузки избранных:", error);
       }
     }
-  }, [favorites, isLoaded]);
 
-  const addToFavorites = useCallback((presetId: string) => {
-    setFavorites((prev) => {
-      if (!prev.includes(presetId)) {
-        return [...prev, presetId];
-      }
-      return prev;
-    });
+    refresh();
+    setIsLoaded(true);
+    window.addEventListener(favoritesChanged, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(favoritesChanged, refresh);
+      window.removeEventListener("storage", refresh);
+    };
   }, []);
 
-  const removeFromFavorites = useCallback((presetId: string) => {
-    setFavorites((prev) => prev.filter((id) => id !== presetId));
-  }, []);
-
-  const toggleFavorite = useCallback((presetId: string) => {
-    setFavorites((prev) => {
-      if (prev.includes(presetId)) {
-        return prev.filter((id) => id !== presetId);
-      } else {
-        return [...prev, presetId];
-      }
-    });
-  }, []);
-
-  const isFavorite = useCallback(
-    (presetId: string) => {
-      return favorites.includes(presetId);
-    },
-    [favorites],
-  );
-
-  return {
-    favorites,
-    isLoaded,
-    addToFavorites,
-    removeFromFavorites,
-    toggleFavorite,
-    isFavorite,
-  };
+  return { favorites, isLoaded };
 }
