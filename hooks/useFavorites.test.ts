@@ -16,12 +16,13 @@ function setup() {
   });
   const explee = vi.fn();
   vi.stubGlobal("localStorage", { getItem, setItem });
-  vi.stubGlobal("window", { explee, dispatchEvent: vi.fn() });
-  return { getItem, setItem, explee };
+  const dataLayer: unknown[] = [];
+  vi.stubGlobal("window", { explee, dataLayer, dispatchEvent: vi.fn() });
+  return { getItem, setItem, explee, dataLayer };
 }
 
-it("tracks each saved addition once, without sending preset data", () => {
-  const { getItem, explee } = setup();
+it("tracks saved favorites as engagement without reporting cart events", () => {
+  const { getItem, explee, dataLayer } = setup();
   setFavorite("existing", "Existing", true);
   expect(explee).not.toHaveBeenCalled();
 
@@ -30,19 +31,24 @@ it("tracks each saved addition once, without sending preset data", () => {
   setFavorite("new", "New tone", true);
   setFavorite("new", "New tone", false);
   expect(getItem()).toBe('["existing"]');
-  expect(explee.mock.calls).toEqual([["add_to_cart"]]);
 
   setFavorite("new", "New tone", true);
-  expect(explee.mock.calls).toEqual([["add_to_cart"], ["add_to_cart"]]);
+  expect(dataLayer).toEqual([
+    expect.objectContaining({ event_action: "add_to_favorites" }),
+    expect.objectContaining({ event_action: "remove_from_favorites" }),
+    expect.objectContaining({ event_action: "add_to_favorites" }),
+  ]);
+  expect(explee).not.toHaveBeenCalled();
 });
 
 it("does not track when localStorage rejects the write", () => {
-  const { setItem, explee } = setup();
+  const { setItem, explee, dataLayer } = setup();
   vi.spyOn(console, "error").mockImplementation(() => {});
   setItem.mockImplementation(() => {
     throw new Error("Storage quota exceeded");
   });
   setFavorite("new", "New tone", true);
   expect(setItem).toHaveBeenCalledOnce();
+  expect(dataLayer).toHaveLength(0);
   expect(explee).not.toHaveBeenCalled();
 });
